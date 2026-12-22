@@ -1,2 +1,3 @@
+# La página lleva "noindex", así no sale en buscadores
 User-agent: *
-Disallow: /
+Allow: /
