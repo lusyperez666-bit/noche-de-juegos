@@ -96,6 +96,15 @@ const nuevo=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).
 const lee=k=>{try{return JSON.parse(localStorage.getItem('noche:'+k))}catch{return null}},guarda=(k,x)=>{try{localStorage.setItem('noche:'+k,JSON.stringify(x))}catch{}};
 const yo=Object.assign({id:nuevo(),nombre:'',foto:''},lee('yo'));guarda('yo',yo);
 let gente=[],mias=0,lista=[],dentro='',donde='';
+/* Varias personas en un mismo celular: cada una con su propio id */
+const perfiles=()=>lee('perfiles')||[],otros=()=>perfiles().filter(p=>p.id!==yo.id);
+const apunta=()=>{if(dentro)guarda('perfiles',[...otros(),{id:yo.id,nombre:dentro,foto:yo.foto}])};
+function usa(p){
+  apunta();yo.id=p.id;yo.nombre=dentro=p.nombre;yo.foto=p.foto;mias=0;lista=[];
+  guarda('yo',yo);guarda('adentro',dentro);guarda('borrador',null);
+  if(dentro){inicio();actualiza().then(()=>{if(donde==='inicio')inicio()}).catch(()=>{})}else registro();
+}
+const agrega=()=>usa({id:nuevo(),nombre:'',foto:''});
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function pide(ruta,dato){
@@ -140,15 +149,15 @@ function abre(file,max){
 
 /* ===== Registro ===== */
 function registro(aviso=''){
-  let base=null,z=1,x=.5,y=.42,cambio=false;
-  pinta('registro',`${dentro?`<button class="vuelve" id="atras" aria-label="Volver">${FLE}</button>`:''}<h1>${dentro?'Tus datos':'¡Únete al juego!'}</h1>
+  let base=null,z=1,x=.5,y=.42,cambio=false;const otra=!dentro&&otros().length>0,camara=otra?'environment':'user';
+  pinta('registro',`${dentro||otra?`<button class="vuelve" id="atras" aria-label="Volver">${FLE}</button>`:''}<h1>${dentro?'Tus datos':otra?'Registra a otra persona':'¡Únete al juego!'}</h1>
   <div class="retrato" id="retrato"></div>
   <div class="campo" id="botones"></div>
-  <label class="campo"><span class="ask">¿Cómo te llamas?</span><input id="nombre" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="Tu nombre" value="${E(dentro||yo.nombre)}"></label>
+  <label class="campo"><span class="ask">${otra?'¿Cómo se llama?':'¿Cómo te llamas?'}</span><input id="nombre" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="${otra?'Su nombre':'Tu nombre'}" value="${E(dentro||yo.nombre)}"></label>
   <div class="fin"><div class="err" id="err" role="alert">${E(aviso)}</div><div id="listo"></div></div>`);
-  const file=(id,cam)=>`<input type="file" id="${id}" accept="image/*" ${cam?'capture="user"':''}>`;
+  const file=(id,cam)=>`<input type="file" id="${id}" accept="image/*" ${cam?`capture="${camara}"`:''}>`;
   function foto(){
-    $('retrato').innerHTML=base?'<canvas id="lienzo" width="480" height="480" aria-label="Tu foto. Arrástrala para acomodarla"></canvas>':`<label>${CAM}Tómate una foto${file('selfie',true)}</label>`;
+    $('retrato').innerHTML=base?'<canvas id="lienzo" width="480" height="480" aria-label="Tu foto. Arrástrala para acomodarla"></canvas>':`<label>${CAM}${otra?'Tómale':'Tómate'} una foto${file('selfie',true)}</label>`;
     $('botones').innerHTML=base?`<label class="zoom">Acercar<input type="range" id="zoom" min="1" max="4" step=".01" value="${z}"></label><div class="dos"><label class="btn">Tomar otra${file('selfie',true)}</label><label class="btn">Elegir otra${file('elegir')}</label></div>`:`<label class="btn">Elegir de mis fotos${file('elegir')}</label>`;
     for(const id of ['selfie','elegir'])$(id).onchange=async e=>{
       const f=e.target.files[0];if(!f)return;
@@ -187,7 +196,7 @@ function registro(aviso=''){
     try{
       const r=await pide('entrar',{nombre,foto:manda,soyyo});
       const primera=!dentro;
-      dentro=yo.nombre=r.nombre;if(manda)yo.foto=manda;guarda('yo',yo);
+      dentro=yo.nombre=r.nombre;if(manda)yo.foto=manda;guarda('yo',yo);apunta();
       await actualiza();primera?bienvenida():inicio();
     }catch(e){
       boton();
@@ -200,13 +209,13 @@ function registro(aviso=''){
     }
   }
   $('nombre').onkeydown=e=>{if(e.key==='Enter')$('nombre').blur()};
-  if($('atras'))$('atras').onclick=inicio;
+  if($('atras'))$('atras').onclick=()=>otra?usa(otros().at(-1)):inicio();
   foto();
   const antes=yo.foto||'';
   if(antes){const im=new Image();im.onload=()=>{if(base||donde!=='registro')return;const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);base=c;y=.5;foto()};im.src=antes}
 }
 function bienvenida(){
-  pinta('bien',`<div class="heroe" style="margin-top:auto"><img src="${IMG.feliz}" alt=""></div><h1 style="text-align:center">¡Ya estás dentro, ${E(dentro)}!</h1><p style="text-align:center">${API?'Tu cara va a salir en la tele la noche de los juegos.':'Mira la tele, ahí apareciste.'}</p><div class="fin"><button class="btn sol" id="ya">Contar una anécdota</button><button class="btn" id="luego">Después</button></div>`,'#e8332c');
+  pinta('bien',`<div class="heroe" style="margin-top:auto"><img src="${IMG.feliz}" alt=""></div><h1 style="text-align:center">¡Ya estás dentro, ${E(dentro)}!</h1><p style="text-align:center">${API?'Tu cara va a salir en la tele la noche de los juegos.':'Mira la tele, ahí apareciste.'}</p><div class="fin"><button class="btn sol" id="ya">Contar una anécdota</button><button class="btn" id="mas">Registrar a otra persona</button><button class="link" id="luego">Después</button></div>`,'#e8332c');$('mas').onclick=agrega;
   $('ya').onclick=anecdota;$('luego').onclick=inicio;
 }
 
@@ -217,7 +226,9 @@ function inicio(){
   <button class="carta" id="c2" style="--c:#7cc8ff"><b>Subir una foto vieja</b><img src="${IMG.antes}" alt=""></button>
   <p id="cuenta">${mias?`Ya mandaste ${mias===1?'una cosa':mias+' cosas'}. ¡Manda más!`:'Lo que mandes sale en la tele cuando toque jugar.'}</p>
   <div id="mias"></div>
-  <button class="link" id="datos" style="margin-top:auto">Cambiar mi nombre o foto</button>`);
+  <div class="campo" style="margin-top:auto"><span class="ask">¿Alguien no tiene celular?</span><button class="btn" id="mas">Registrar a otra persona</button>${otros().length?`<span class="ask">Cambiar de persona</span><div class="chips">${otros().map((p,i)=>`<button class="chip" data-p="${i}">${p.foto?`<img class="av" alt="" src="${p.foto}">`:`<span class="av t${i%6}">${E([...p.nombre][0].toUpperCase())}</span>`}${E(p.nombre)}</button>`).join('')}</div>`:''}</div>
+  <button class="link" id="datos">Cambiar mi nombre o foto</button>`);
+  $('mas').onclick=agrega;document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>usa(otros()[b.dataset.p]));
   $('c1').onclick=anecdota;$('c2').onclick=vieja;$('datos').onclick=()=>registro();
   mandadas();
 }
@@ -282,7 +293,7 @@ function enviada(titulo,texto,otra,fn,img,bg){
 /* ===== Foto vieja ===== */
 function vieja(){
   let base='',k=nuevo();
-  pinta('vieja',`<button class="vuelve" id="atras" aria-label="Volver">${FLE}</button><h1 class="mid">Sube una foto de hace años</h1><p id="para">La van a repetir hoy, con la misma pose.</p>
+  pinta('vieja',`<button class="vuelve" id="atras" aria-label="Volver">${FLE}</button><h1 class="mid">Sube una foto de hace años</h1><p id="para">La van a repetir ${API?'el 24':'hoy'}, con la misma pose.</p>
   <img class="vieja" id="ve" alt="La foto que elegiste" hidden>
   <label class="btn" id="elige"><span>Elegir foto</span><input type="file" id="f" accept="image/*"></label>
   <label class="campo"><span class="ask">¿Quién sale?</span><input id="quien" maxlength="40" placeholder="Luis y Ana" value="${E(dentro)}"></label>
@@ -303,9 +314,9 @@ function vieja(){
 
 /* ===== Arranque ===== */
 async function actualiza(){
-  const r=await pide('yo?id='+yo.id),igual=JSON.stringify(gente)===JSON.stringify(r.gente);
+  const id=yo.id,r=await pide('yo?id='+id);if(id!==yo.id)return false;const igual=JSON.stringify(gente)===JSON.stringify(r.gente);
   gente=r.gente;mias=r.mias;lista=r.lista||[];dentro=r.nombre;
-  if(API)guarda('adentro',dentro);
+  if(API)guarda('adentro',dentro);apunta();
   return !igual;
 }
 function ponCodigo(aviso=''){
